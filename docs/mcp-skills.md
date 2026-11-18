@@ -66,8 +66,9 @@ there. Upgrading does not force old clients to understand the new envelope.
 
 `search_skills`, `recommend_skills`, `load_skill`, `read_skill_file`, usage
 reporting, publishing, proposals and archive tools remain available. Existing
-bootstrap clients still use unqueried `search_skills` inventory and pinned
-revision reads. Native hosts use their own skill-loading machinery.
+bootstrap clients load skills by ID, fall back to `recommend_skills` or a
+queried `search_skills`, and use pinned revision reads. Native hosts use their
+own skill-loading machinery.
 
 The stdio CLI forwards both legacy messages and modern per-request envelopes
 to the same endpoint. It returns full protocol error envelopes, including
