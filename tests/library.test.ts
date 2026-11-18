@@ -88,7 +88,6 @@ afterAll(async () => {
     .delete(events)
     .where(inArray(events.skillId, [...ids, ...graphIds, ...disabledIds]));
   await db.delete(events).where(eq(events.clientId, clientId));
-  await connection.end();
 });
 test("nested bundles deduplicate leaves, inherit grants and pin returned revisions", async () => {
   await saveBundle(
