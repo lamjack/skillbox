@@ -15,7 +15,7 @@ services:
   test:
     build:
       context: .
-      target: build
+      target: test
     command: ["bun", "test"]
     environment:
       DATABASE_URL: postgres://skillbox_test:isolated_test_only@db:5432/skillbox_test
