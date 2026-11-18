@@ -460,6 +460,38 @@ test("MCP advertises usage reporting alongside reader and writer tools", async (
     );
   }
 });
+test("MCP guidance finds skills by ID or query and never asks for the whole index at task start", async () => {
+  const rpc = async (method: string, params: unknown = {}) =>
+    await (
+      await app.request("/mcp", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + allowedToken,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      })
+    ).json();
+  const init = await rpc("initialize", {
+    protocolVersion: "2025-11-25",
+    capabilities: {},
+    clientInfo: { name: "fixture", version: "1" },
+  });
+  const tools = (await rpc("tools/list")).result.tools;
+  const guidance = [
+    init.result.instructions,
+    ...tools
+      .filter((t: any) => ["search_skills", "recommend_skills"].includes(t.name))
+      .map((t: any) => t.description),
+  ];
+  expect(guidance).toHaveLength(3);
+  for (const text of guidance)
+    expect(text).not.toMatch(/start of a task|at task start/i);
+  expect(init.result.instructions).toContain(
+    "Do not call search_skills without a query",
+  );
+});
 test("MCP Resources and manifest previews preserve grants, integrity and legacy tools", async () => {
   const { skillResourceUri } = await import("../src/skill-manifest");
   const id = "test-native-" + randomUUID().slice(0, 8);

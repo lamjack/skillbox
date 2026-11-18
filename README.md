@@ -322,7 +322,7 @@ node cli/skillbox.mjs fetch my-skill@REVISION
 node cli/skillbox.mjs publish ./my-skill my-skill EXPECTED_REVISION
 ```
 
-Base MCP tools: `search_skills`, `recommend_skills`, `load_skill`, `read_skill_file`, `report_skill_use`. Write/proposal tools appear according to permissions. Recommendations are additive: unqueried `search_skills` remains the mandatory task-start inventory step. Load selected skills with returned revisions before applying them.
+Base MCP tools: `search_skills`, `recommend_skills`, `load_skill`, `read_skill_file`, `report_skill_use`. Write/proposal tools appear according to permissions. Clients load a named skill by ID, call `recommend_skills` or a queried `search_skills` when no skill is named, and call `search_skills` without a query only to browse or audit the catalog. Load selected skills with returned revisions before applying them.
 
 Fetching validates every path, file hash, size, executable flag and package checksum, then writes atomically. It never runs code or installs dependencies. Revoking a key blocks future access but cannot retract already downloaded files. Bundles expand grants into deduplicated current leaf skills; references never grant access by themselves.
 
