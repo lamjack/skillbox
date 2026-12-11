@@ -740,6 +740,8 @@ test("released Skills protocol works with SDK v2 client, private manifests and l
       capabilities: { extensions: { [SKILLS_EXTENSION]: {} } },
     },
   );
+  const previousCatalog = process.env.SKILLBOX_MCP_RESOURCE_CATALOG;
+  process.env.SKILLBOX_MCP_RESOURCE_CATALOG = "true";
   try {
     const discover = await rpc("server/discover");
     expect({ status: discover.status, error: discover.body.error }).toEqual({
@@ -930,7 +932,77 @@ test("released Skills protocol works with SDK v2 client, private manifests and l
       .where(eq(profiles.id, stored.profileId));
     expect((await rpc("skills/list")).body.result.skills).toEqual([]);
   } finally {
+    if (previousCatalog === undefined)
+      delete process.env.SKILLBOX_MCP_RESOURCE_CATALOG;
+    else process.env.SKILLBOX_MCP_RESOURCE_CATALOG = previousCatalog;
     await client.close();
+    await db.delete(events).where(eq(events.clientId, credential.id));
+    await db.delete(clients).where(eq(clients.id, credential.id));
+  }
+});
+
+test("released protocol withholds native Skills discovery when the resource catalog is off", async () => {
+  const { SKILLS_EXTENSION, skillResourceUri } =
+    await import("../src/skill-manifest");
+  const id = "test-native-off-" + randomUUID().slice(0, 8);
+  ids.push(id);
+  await publish(ADMIN, id, files(id), null);
+  const credential = await createClient(
+    "Native catalog off fixture",
+    "reader",
+    false,
+    [id],
+  );
+  const version = "2026-07-28";
+  const meta = {
+    "io.modelcontextprotocol/protocolVersion": version,
+    "io.modelcontextprotocol/clientCapabilities": {
+      extensions: { [SKILLS_EXTENSION]: {} },
+    },
+    "io.modelcontextprotocol/clientInfo": { name: "native-off", version: "1" },
+  };
+  const rpc = async (method: string, params: Record<string, unknown> = {}) => {
+    const response = await app.request("/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + credential.token,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "Mcp-Method": method,
+        "MCP-Protocol-Version": version,
+        ...(method === "resources/read"
+          ? { "Mcp-Name": String(params.uri) }
+          : {}),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method,
+        params: { ...params, _meta: meta },
+      }),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  const previousCatalog = process.env.SKILLBOX_MCP_RESOURCE_CATALOG;
+  process.env.SKILLBOX_MCP_RESOURCE_CATALOG = "false";
+  try {
+    const discover = await rpc("server/discover");
+    expect(discover.status).toBe(200);
+    expect(discover.body.result.capabilities.resources).toBeDefined();
+    expect(
+      discover.body.result.capabilities.extensions?.[SKILLS_EXTENSION],
+    ).toBeUndefined();
+    expect(JSON.stringify(discover.body.result)).not.toContain("skills/list");
+    expect((await rpc("skills/list")).body.error.code).toBe(-32601);
+    const uri = skillResourceUri((await load(ADMIN, id)).referenceId, id);
+    expect((await rpc("skills/get", { uri })).body.error.code).toBe(-32601);
+    const read = await rpc("resources/read", { uri });
+    expect(read.body.error).toBeUndefined();
+    expect(read.body.result.contents[0].text).toContain("Read the docs.");
+  } finally {
+    if (previousCatalog === undefined)
+      delete process.env.SKILLBOX_MCP_RESOURCE_CATALOG;
+    else process.env.SKILLBOX_MCP_RESOURCE_CATALOG = previousCatalog;
     await db.delete(events).where(eq(events.clientId, credential.id));
     await db.delete(clients).where(eq(clients.id, credential.id));
   }
