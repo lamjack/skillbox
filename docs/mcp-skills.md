@@ -37,11 +37,16 @@ A modern discovery response advertises:
 }
 ```
 
+- The extension and both `skills/*` methods exist only while
+  `SKILLBOX_MCP_RESOURCE_CATALOG` is not `false`; with `false` the server keeps
+  `resources/read` and the tools but advertises no native discovery.
 - `skills/list` returns complete entries for compatible, authorized, active leaf
   skills, using `cursor` / `nextCursor` pagination.
 - `skills/get` accepts a canonical `SKILL.md` URI independently of prior listing.
 - `resources/read` serves each file in the manifest, including binaries as blobs.
-- `resources/list` lists `SKILL.md` resources; `resources/templates/list` is empty.
+- `resources/list` lists `SKILL.md` resources and `resources/templates/list` is
+  empty; with `SKILLBOX_MCP_RESOURCE_CATALOG=false`, `resources/list` is empty
+  and `resources/templates/list` returns the `skill://skillbox/...` template.
 - Optional `resources/directory/read` is not advertised or implemented. Complete
   manifests already enumerate supporting files.
 

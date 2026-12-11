@@ -383,7 +383,13 @@ export async function handleMcp(request: Request, p: Principal) {
   }
   if (!(await isLegacyRequest(fresh(), body ?? undefined))) {
     const handler = createMcpHandler(
-      () => createMcp(p, () => authenticate(fresh()), true),
+      // Native skills/list enumerates the catalog, so it follows the same switch.
+      () =>
+        createMcp(
+          p,
+          () => authenticate(fresh()),
+          mcpResourceCatalogEnabled(),
+        ),
       // Current handlers emit no mid-call messages, so auto mode returns JSON.
       // Explicit json mode warns on every per-request handler construction.
       { legacy: "reject" },

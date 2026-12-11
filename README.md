@@ -337,7 +337,9 @@ Fetching validates every path, file hash, size, executable flag and package chec
 Skillbox serves `io.modelcontextprotocol/skills` on MCP **2026-07-28** using the
 stable SDK v2: `server/discover`, `skills/list`, `skills/get`, and verified
 `resources/read`, including binary files. Catalogs contain complete manifests
-for authorized, active, compatible skills; cache hints remain private.
+for authorized, active, compatible skills; cache hints remain private. Native
+discovery follows `SKILLBOX_MCP_RESOURCE_CATALOG`: with `false`, the extension,
+`skills/list` and `skills/get` are withheld and `resources/read` remains.
 
 Existing 2025 clients, tools and CLI workflows keep working. The owner-only
 compatibility audit identifies legacy packages without rewriting them. Reading
