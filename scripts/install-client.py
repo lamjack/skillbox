@@ -2,7 +2,7 @@
 """Install bootstrap and MCP connections. Read per-client credentials as JSON on stdin.
 
 Usage: python3 scripts/install-client.py < protected-client-credentials.json
-Input: {"clients":{"codex"|"claude"|"cursor"|"devin":{"url":"https://...","token":"..."}, ...}}
+Input: {"clients":{"codex"|"claude"|"cursor":{"url":"https://...","token":"..."}, ...}}
 Existing skills and unrelated MCP settings are preserved; backups are mode 0600.
 """
 import datetime, hashlib, json, os, re, shlex, shutil, subprocess, sys, urllib.request
@@ -12,7 +12,7 @@ import tomllib
 root=Path.home()
 payload=json.load(sys.stdin)
 credentials=payload['clients']
-assert credentials and set(credentials)<= {'codex','claude','cursor','devin'}
+assert credentials and set(credentials)<= {'codex','claude','cursor'}
 urls={c['url'].rstrip('/') for c in credentials.values()}
 assert len(urls)==1
 base=urls.pop()
@@ -81,15 +81,6 @@ for client in credentials:
             content+='\n[mcp_servers.skillbox]\ncommand = '+json.dumps(runtime)+'\nargs = '+json.dumps(server['args'])+'\n\n[mcp_servers.skillbox.env]\nSKILLBOX_CONFIG = '+json.dumps(str(config))+'\n'
             tomllib.loads(content)
             write(path,content)
-    elif client=='devin':
-        path=root/'.config/devin/mcp_config.json'
-        data=json.loads(path.read_text()) if path.exists() else {}
-        servers=data.setdefault('mcpServers',{})
-        existing=servers.get('skillbox')
-        if existing and existing!=server:
-            raise SystemExit('Existing devin Skillbox settings differ; inspect before replacing')
-        servers['skillbox']=server
-        write(path,json.dumps(data,indent=2)+'\n')
     else:
         path=root/('.claude.json' if client=='claude' else '.cursor/mcp.json')
         data=json.loads(path.read_text()) if path.exists() else {}
@@ -121,8 +112,8 @@ for client in credentials:
     print(json.dumps({'client':client,'stdio':'passed','tools':len(catalog),'skills':len(index['items'])}))
 default='codex' if 'codex' in credentials else next(iter(credentials))
 write(root/'.config/skillbox/config.json',json.dumps(credentials[default],indent=2)+'\n')
-first=root/'.config/skillbox'/(next(iter(credentials))+'.json')
-wrapper='#!/bin/sh\n: "${SKILLBOX_CONFIG:='+shlex.quote(str(first))+'}"\nexport SKILLBOX_CONFIG\nexec '+shlex.quote(runtime)+' '+shlex.quote(str(install/'skillbox.mjs'))+' "$@"\n'
+default_config=root/'.config/skillbox/config.json'
+wrapper='#!/bin/sh\n: "${SKILLBOX_CONFIG:='+shlex.quote(str(default_config))+'}"\nexport SKILLBOX_CONFIG\nexec '+shlex.quote(runtime)+' '+shlex.quote(str(install/'skillbox.mjs'))+' "$@"\n'
 write(root/'.local/bin/skillbox',wrapper,0o755)
 if str(root/'.local/bin') not in os.environ.get('PATH','').split(os.pathsep):
     print('Warning: ~/.local/bin is not on PATH; add it to run the skillbox command')

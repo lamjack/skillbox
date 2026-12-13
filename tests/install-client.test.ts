@@ -12,12 +12,12 @@ import { createHash, randomUUID } from "node:crypto";
 let server: ReturnType<typeof Bun.serve>;
 let home: string;
 let seedId = "";
-async function run(payload: object) {
+async function run(payload: object, homeDir: string = home) {
   // Async spawn keeps this process's event loop free so the in-test
   // Bun.serve can answer the installer's downloads and MCP smoke test.
   const proc = Bun.spawn(["python3", "scripts/install-client.py"], {
     stdin: Buffer.from(JSON.stringify(payload)),
-    env: { ...process.env, HOME: home },
+    env: { ...process.env, HOME: homeDir },
     cwd: new URL("..", import.meta.url).pathname,
     stdout: "pipe",
     stderr: "pipe",
@@ -31,7 +31,7 @@ async function run(payload: object) {
 }
 const payload = (port: number) => ({
   clients: {
-    devin: {
+    claude: {
       url: `http://127.0.0.1:${port}`,
       token: process.env.SKILLBOX_ADMIN_TOKEN,
       allowInsecureHttp: true,
@@ -79,30 +79,56 @@ afterAll(async () => {
   }
 });
 
-test("installer registers devin config, mcp entry and CLI shim", async () => {
+test("installer registers claude config, mcp entry and CLI shim", async () => {
   const port = server.port!;
   const run1 = await run(payload(port));
   expect(run1.exitCode).toBe(0);
-  const devinJson = join(home, ".config/skillbox/devin.json");
-  expect(statSync(devinJson).mode & 0o777).toBe(0o600);
-  const mcp = JSON.parse(
-    readFileSync(join(home, ".config/devin/mcp_config.json"), "utf8"),
-  );
+  const claudeJson = join(home, ".config/skillbox/claude.json");
+  expect(statSync(claudeJson).mode & 0o777).toBe(0o600);
+  const mcp = JSON.parse(readFileSync(join(home, ".claude.json"), "utf8"));
   const entry = mcp.mcpServers?.skillbox;
   expect(entry).toBeDefined();
   expect(entry.args.at(-1)).toBe("mcp");
-  expect(entry.env.SKILLBOX_CONFIG).toBe(devinJson);
+  expect(entry.env.SKILLBOX_CONFIG).toBe(claudeJson);
   const shim = join(home, ".local/bin/skillbox");
   expect(existsSync(shim)).toBe(true);
   expect(statSync(shim).mode & 0o111).not.toBe(0);
-  expect(readFileSync(shim, "utf8")).toContain("SKILLBOX_CONFIG");
+  expect(readFileSync(shim, "utf8")).toContain(".config/skillbox/config.json");
+  // With one client, the default config the shim falls back to is that client's.
+  const defaultConfig = JSON.parse(
+    readFileSync(join(home, ".config/skillbox/config.json"), "utf8"),
+  );
+  expect(defaultConfig.url).toBe(`http://127.0.0.1:${port}`);
+  expect(defaultConfig.token).toBe(process.env.SKILLBOX_ADMIN_TOKEN);
   // Second run with a differing existing entry refuses.
   writeFileSync(
-    join(home, ".config/devin/mcp_config.json"),
+    join(home, ".claude.json"),
     JSON.stringify({
       mcpServers: { skillbox: { command: "other", args: ["x"] } },
     }),
   );
   const run2 = await run(payload(port));
   expect(run2.exitCode).not.toBe(0);
+}, 120_000);
+
+test("installer prefers the codex client for the default config", async () => {
+  const port = server.port!;
+  const freshHome = mkdtempSync(join(tmpdir(), "skillbox-install-"));
+  const client = (label: string) => ({
+    url: `http://127.0.0.1:${port}`,
+    token: process.env.SKILLBOX_ADMIN_TOKEN,
+    allowInsecureHttp: true,
+    label,
+  });
+  const result = await run(
+    { clients: { claude: client("claude"), codex: client("codex") } },
+    freshHome,
+  );
+  expect(result.exitCode).toBe(0);
+  const defaultConfig = JSON.parse(
+    readFileSync(join(freshHome, ".config/skillbox/config.json"), "utf8"),
+  );
+  expect(defaultConfig.label).toBe("codex");
+  const shim = readFileSync(join(freshHome, ".local/bin/skillbox"), "utf8");
+  expect(shim).toContain(".config/skillbox/config.json");
 }, 120_000);
