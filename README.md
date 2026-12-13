@@ -326,7 +326,7 @@ Base MCP tools: `search_skills`, `recommend_skills`, `load_skill`, `read_skill_f
 
 Fetching validates every path, file hash, size, executable flag and package checksum, then writes atomically. It never runs code or installs dependencies. Revoking a key blocks future access but cannot retract already downloaded files. Bundles expand grants into deduplicated current leaf skills; references never grant access by themselves.
 
-`scripts/install-client.py` optionally configures Codex, Claude, Cursor or Devin from explicit per-client credentials on stdin, preserving existing settings and making local backups; it also installs a `~/.local/bin/skillbox` CLI shim (add `~/.local/bin` to `PATH` to run it). Review any installer before running it.
+`scripts/install-client.py` optionally configures Codex, Claude or Cursor from explicit per-client credentials on stdin, preserving existing settings and making local backups; it also installs a `~/.local/bin/skillbox` CLI shim (add `~/.local/bin` to `PATH` to run it). Review any installer before running it.
 
 ### Owner MCP (skillbox-admin)
 
